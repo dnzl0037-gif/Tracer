@@ -1,0 +1,209 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidServerTs(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+             data.planTier in ['free', 'pro_monthly', 'pro_yearly', 'pro_lifetime'] &&
+             isValidServerTs(data.createdAt) &&
+             isValidServerTs(data.updatedAt);
+    }
+
+    function isValidTradingAccount(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             data.accountType in ['LIVE', 'DEMO', 'PROP_FIRM', 'EXCHANGE'] &&
+             data.currency is string && data.currency.size() >= 3 && data.currency.size() <= 6 &&
+             data.startingBalance is number &&
+             data.colorHex is string && data.colorHex.size() >= 1 && data.colorHex.size() <= 16 &&
+             data.archived is bool &&
+             (!('propProfitTarget' in data) || data.propProfitTarget is number) &&
+             (!('propMaxDailyLoss' in data) || data.propMaxDailyLoss is number) &&
+             (!('propMaxTotalDrawdown' in data) || data.propMaxTotalDrawdown is number) &&
+             (!('deletedAtEpochMs' in data) || data.deletedAtEpochMs is int) &&
+             isValidServerTs(data.createdAt) &&
+             isValidServerTs(data.updatedAt);
+    }
+
+    function isValidTradeRecord(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.accountId is string && data.accountId.size() >= 1 && data.accountId.size() <= 128 &&
+             data.instrument is string && data.instrument.size() >= 1 && data.instrument.size() <= 24 &&
+             data.side in ['LONG', 'SHORT'] &&
+             data.entryPrice is number &&
+             (!('exitPrice' in data) || data.exitPrice is number) &&
+             (!('stopLoss' in data) || data.stopLoss is number) &&
+             (!('takeProfit' in data) || data.takeProfit is number) &&
+             data.size is number && data.size >= 0 &&
+             data.fees is number &&
+             data.swap is number &&
+             (!('strategy' in data) || (data.strategy is string && data.strategy.size() <= 60)) &&
+             (!('mistakeTags' in data) || (data.mistakeTags is list && data.mistakeTags.size() <= 10 && (data.mistakeTags.size() == 0 || data.mistakeTags[0] is string))) &&
+             (!('setupTags' in data) || (data.setupTags is list && data.setupTags.size() <= 10 && (data.setupTags.size() == 0 || data.setupTags[0] is string))) &&
+             data.emotion is int && data.emotion >= 1 && data.emotion <= 5 &&
+             data.confidence is int && data.confidence >= 1 && data.confidence <= 5 &&
+             data.followedPlan is bool &&
+             (!('checklistScore' in data) || (data.checklistScore is int && data.checklistScore >= 0 && data.checklistScore <= 100)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 4000)) &&
+             (!('rMultiple' in data) || data.rMultiple is number) &&
+             (!('pnl' in data) || data.pnl is number) &&
+             data.openedAtEpochMs is int &&
+             (!('closedAtEpochMs' in data) || data.closedAtEpochMs is int) &&
+             data.demo is bool &&
+             (!('deletedAtEpochMs' in data) || data.deletedAtEpochMs is int) &&
+             data.clientUpdatedAtMs is int &&
+             isValidServerTs(data.createdAt) &&
+             isValidServerTs(data.updatedAt);
+    }
+
+    function isValidDailyReview(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.dateKey is string && data.dateKey.size() >= 8 && data.dateKey.size() <= 16 &&
+             data.followedPlan is bool &&
+             data.biggestMistake is string && data.biggestMistake.size() <= 500 &&
+             data.tomorrowNote is string && data.tomorrowNote.size() <= 500 &&
+             data.promptId is string && data.promptId.size() <= 64 &&
+             (!('promptAnswer' in data) || (data.promptAnswer is string && data.promptAnswer.size() <= 2000)) &&
+             isValidServerTs(data.createdAt) &&
+             isValidServerTs(data.updatedAt);
+    }
+
+    function isValidConsent(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.document is string && data.document.size() >= 1 && data.document.size() <= 60 &&
+             data.version is string && data.version.size() >= 1 && data.version.size() <= 24 &&
+             data.acceptedAtEpochMs is int &&
+             isValidServerTs(data.createdAt) &&
+             isValidServerTs(data.updatedAt);
+    }
+
+    function isValidSetting(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.value is string && data.value.size() <= 4000 &&
+             data.clientUpdatedAtMs is int &&
+             isValidServerTs(data.createdAt) &&
+             isValidServerTs(data.updatedAt);
+    }
+
+    match /users/{userId}/profile/{docId} {
+      allow get: if isOwner(userId) && isValidId(docId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(docId) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'planTier', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'email', 'planTier', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(docId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'planTier', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(docId);
+    }
+
+    match /users/{userId}/accounts/{accountId} {
+      allow get: if isOwner(userId) && isValidId(accountId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(accountId) &&
+        incoming().keys().hasAll(['userId', 'name', 'accountType', 'currency', 'startingBalance', 'colorHex', 'archived', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'name', 'accountType', 'currency', 'startingBalance', 'colorHex', 'archived', 'propProfitTarget', 'propMaxDailyLoss', 'propMaxTotalDrawdown', 'deletedAtEpochMs', 'createdAt', 'updatedAt']) &&
+        isValidTradingAccount(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(accountId) &&
+        isValidTradingAccount(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'accountType', 'currency', 'startingBalance', 'colorHex', 'archived', 'propProfitTarget', 'propMaxDailyLoss', 'propMaxTotalDrawdown', 'deletedAtEpochMs', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(accountId);
+    }
+
+    match /users/{userId}/trades/{tradeId} {
+      allow get: if isOwner(userId) && isValidId(tradeId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(tradeId) &&
+        incoming().keys().hasAll(['userId', 'accountId', 'instrument', 'side', 'entryPrice', 'size', 'fees', 'swap', 'emotion', 'confidence', 'followedPlan', 'openedAtEpochMs', 'demo', 'clientUpdatedAtMs', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'accountId', 'instrument', 'side', 'entryPrice', 'exitPrice', 'stopLoss', 'takeProfit', 'size', 'fees', 'swap', 'strategy', 'mistakeTags', 'setupTags', 'emotion', 'confidence', 'followedPlan', 'checklistScore', 'notes', 'rMultiple', 'pnl', 'openedAtEpochMs', 'closedAtEpochMs', 'demo', 'deletedAtEpochMs', 'clientUpdatedAtMs', 'createdAt', 'updatedAt']) &&
+        isValidTradeRecord(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(tradeId) &&
+        isValidTradeRecord(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['accountId', 'instrument', 'side', 'entryPrice', 'exitPrice', 'stopLoss', 'takeProfit', 'size', 'fees', 'swap', 'strategy', 'mistakeTags', 'setupTags', 'emotion', 'confidence', 'followedPlan', 'checklistScore', 'notes', 'rMultiple', 'pnl', 'openedAtEpochMs', 'closedAtEpochMs', 'demo', 'deletedAtEpochMs', 'clientUpdatedAtMs', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(tradeId);
+    }
+
+    match /users/{userId}/dailyReviews/{reviewId} {
+      allow get: if isOwner(userId) && isValidId(reviewId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(reviewId) &&
+        incoming().keys().hasAll(['userId', 'dateKey', 'followedPlan', 'biggestMistake', 'tomorrowNote', 'promptId', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'dateKey', 'followedPlan', 'biggestMistake', 'tomorrowNote', 'promptId', 'promptAnswer', 'createdAt', 'updatedAt']) &&
+        isValidDailyReview(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(reviewId) &&
+        isValidDailyReview(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['dateKey', 'followedPlan', 'biggestMistake', 'tomorrowNote', 'promptId', 'promptAnswer', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(reviewId);
+    }
+
+    match /users/{userId}/consents/{consentId} {
+      allow get: if isOwner(userId) && isValidId(consentId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(consentId) &&
+        incoming().keys().hasAll(['userId', 'document', 'version', 'acceptedAtEpochMs', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'document', 'version', 'acceptedAtEpochMs', 'createdAt', 'updatedAt']) &&
+        isValidConsent(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(consentId) &&
+        isValidConsent(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['version', 'acceptedAtEpochMs', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(consentId);
+    }
+
+    match /users/{userId}/settings/{settingKey} {
+      allow get: if isOwner(userId) && isValidId(settingKey);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(settingKey) &&
+        incoming().keys().hasAll(['userId', 'value', 'clientUpdatedAtMs', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'value', 'clientUpdatedAtMs', 'createdAt', 'updatedAt']) &&
+        isValidSetting(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(settingKey) &&
+        isValidSetting(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['value', 'clientUpdatedAtMs', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(settingKey);
+    }
+  }
+}

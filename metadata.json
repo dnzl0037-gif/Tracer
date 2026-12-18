@@ -1,0 +1,6 @@
+{
+  "name": "Tracer",
+  "description": "Offline-first trade journal, position size risk calculator, and trading education companion.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

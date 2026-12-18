@@ -1,0 +1,145 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile and plan tier metadata.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "planTier": { "type": "string", "enum": ["free", "pro_monthly", "pro_yearly", "pro_lifetime"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "displayName", "planTier", "createdAt", "updatedAt"]
+    },
+    "TradingAccount": {
+      "title": "TradingAccount",
+      "description": "User trading account configuration including optional prop firm targets.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "accountType": { "type": "string", "enum": ["LIVE", "DEMO", "PROP_FIRM", "EXCHANGE"] },
+        "currency": { "type": "string" },
+        "startingBalance": { "type": "number" },
+        "colorHex": { "type": "string" },
+        "archived": { "type": "boolean" },
+        "propProfitTarget": { "type": "number" },
+        "propMaxDailyLoss": { "type": "number" },
+        "propMaxTotalDrawdown": { "type": "number" },
+        "deletedAtEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "accountType", "currency", "startingBalance", "colorHex", "archived", "createdAt", "updatedAt"]
+    },
+    "TradeRecord": {
+      "title": "TradeRecord",
+      "description": "Synced trade journal record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "accountId": { "type": "string" },
+        "instrument": { "type": "string" },
+        "side": { "type": "string", "enum": ["LONG", "SHORT"] },
+        "entryPrice": { "type": "number" },
+        "exitPrice": { "type": "number" },
+        "stopLoss": { "type": "number" },
+        "takeProfit": { "type": "number" },
+        "size": { "type": "number" },
+        "fees": { "type": "number" },
+        "swap": { "type": "number" },
+        "strategy": { "type": "string" },
+        "mistakeTags": { "type": "array" },
+        "setupTags": { "type": "array" },
+        "emotion": { "type": "integer" },
+        "confidence": { "type": "integer" },
+        "followedPlan": { "type": "boolean" },
+        "checklistScore": { "type": "integer" },
+        "notes": { "type": "string" },
+        "rMultiple": { "type": "number" },
+        "pnl": { "type": "number" },
+        "openedAtEpochMs": { "type": "integer" },
+        "closedAtEpochMs": { "type": "integer" },
+        "demo": { "type": "boolean" },
+        "deletedAtEpochMs": { "type": "integer" },
+        "clientUpdatedAtMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "accountId", "instrument", "side", "entryPrice", "size", "fees", "swap", "emotion", "confidence", "followedPlan", "openedAtEpochMs", "demo", "clientUpdatedAtMs", "createdAt", "updatedAt"]
+    },
+    "DailyReviewRecord": {
+      "title": "DailyReviewRecord",
+      "description": "End-of-day trading review entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "followedPlan": { "type": "boolean" },
+        "biggestMistake": { "type": "string" },
+        "tomorrowNote": { "type": "string" },
+        "promptId": { "type": "string" },
+        "promptAnswer": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "dateKey", "followedPlan", "biggestMistake", "tomorrowNote", "promptId", "createdAt", "updatedAt"]
+    },
+    "ConsentRecord": {
+      "title": "ConsentRecord",
+      "description": "Versioned legal and analytics consent acceptance record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "document": { "type": "string" },
+        "version": { "type": "string" },
+        "acceptedAtEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "document", "version", "acceptedAtEpochMs", "createdAt", "updatedAt"]
+    },
+    "SettingEntry": {
+      "title": "SettingEntry",
+      "description": "Synced user preference key-value entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "value": { "type": "string" },
+        "clientUpdatedAtMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "value", "clientUpdatedAtMs", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/profile/{docId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profile document."
+    },
+    "/users/{userId}/accounts/{accountId}": {
+      "schema": { "$ref": "#/entities/TradingAccount" },
+      "description": "User trading accounts synced for cloud backup."
+    },
+    "/users/{userId}/trades/{tradeId}": {
+      "schema": { "$ref": "#/entities/TradeRecord" },
+      "description": "User trade journal records synced for cloud backup."
+    },
+    "/users/{userId}/dailyReviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/DailyReviewRecord" },
+      "description": "User daily review entries."
+    },
+    "/users/{userId}/consents/{consentId}": {
+      "schema": { "$ref": "#/entities/ConsentRecord" },
+      "description": "User legal consent acceptance records."
+    },
+    "/users/{userId}/settings/{settingKey}": {
+      "schema": { "$ref": "#/entities/SettingEntry" },
+      "description": "User synced settings."
+    }
+  }
+}
